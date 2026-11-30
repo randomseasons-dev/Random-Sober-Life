@@ -19,8 +19,8 @@ android {
         applicationId = "com.randomseasons.randomsoberlife"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "1.8"
     }
     // the shared UI (../../ui) is served from the APK assets
     sourceSets {

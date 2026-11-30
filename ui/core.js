@@ -106,7 +106,7 @@ function defaultSettings() {
   return {
     ts: 0, top: 'quotes', cur: 'USD', theme: 'forest', mode: 'avg', daily: 0, week: [0, 0, 0, 0, 0, 0, 0], // week = Sun..Sat (Date.getDay order)
     drink: 'beer330', custom: { name: 'My drink', ml: 250, abv: 5, unit: 'drink' }, dpd: 0,
-    x: 0, y: 'streak', acc: false, accEp: 0, notify: true, nh: 8, nm: 0, wstyle: 'app',
+    x: 0, y: 'streak', acc: false, accEp: 0, notify: true, nh: 8, nm: 0, wstyle: 'app', ptext: '',
   };
 }
 function newSnap(start) {
@@ -136,11 +136,14 @@ function applyEv(s, e) {
     if (e.y === 'all') { s.start = t; s.erased = 0; s.jr++; all = true; }
     else {
       s.erased += e.y === 'streak' ? L : e.y * DAY;
-      s.erased = Math.min(s.erased, Math.max(0, t - s.start));
+      // the erase can take at most the sober time there was when the entry was LOGGED (e.lt, since 1.8),
+      // so a drink dated in the past still costs its full Y days; older entries keep the drink-time cap
+      const capT = Math.max(t, +e.lt || 0);
+      s.erased = Math.min(s.erased, Math.max(0, capT - s.start));
       s.sr++;
       erased += s.erased - before;
       // the relapse took the sober time down to 0: that is also a journey reset
-      if (t - s.start - before > 0 && t - s.start - s.erased <= 0) { s.jr++; zero = true; }
+      if (capT - s.start - before > 0 && capT - s.start - s.erased <= 0) { s.jr++; zero = true; }
     }
     s.streakStart = t;
   }

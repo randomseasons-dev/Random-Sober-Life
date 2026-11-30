@@ -100,7 +100,7 @@ function pushWidget(now_) {
     Native.widget({
       start: sn.start, erased: sn.erased, streakStart: sn.streakStart, sLong: sn.sLong, sr: sn.sr, jr: sn.jr, maxTotal: sn.maxTotal,
       rates: rates(s), fmt: curFmt(s.cur), miles: MILESTONES.map((m) => [m[0], m[1]]), medals: MEDAL_COLS,
-      top: s.top, style: s.wstyle || 'app', col, dpd: Math.max(0, +s.dpd || 0), unit: drinkInfo(s).unit, tree: TREE.map((x) => [x[0], x[1]]),
+      top: s.top, ptext: s.ptext || '', style: s.wstyle || 'app', col, dpd: Math.max(0, +s.dpd || 0), unit: drinkInfo(s).unit, tree: TREE.map((x) => [x[0], x[1]]),
       oDay: dayNo(now()), qOff: VIEW.qDay === dayNo(now()) ? VIEW.qOff : 0, rOff: VIEW.rDay === dayNo(now()) ? VIEW.rOff : 0,
     });
   };
@@ -128,6 +128,13 @@ function renderTop() {
   card.classList.toggle('hidden', mode === 'off');
   if (mode === 'off') return;
   const body = $('topBody'), info = $('topInfo');
+  card.querySelector('.top-nav').classList.toggle('hidden', mode === 'personal');
+  if (mode === 'personal') {
+    const txt = (ST.set.ptext || '').trim();
+    body.innerHTML = txt ? `<div class="ptext">${esc(txt).replace(/\n/g, '<br>')}</div>`
+      : '<div class="ptext empty">Write your own words in Settings → Top section.</div>';
+    return;
+  }
   if (mode === 'quotes') {
     const today = dayNo(now());
     if (VIEW.qDay !== today) { VIEW.qDay = today; VIEW.qOff = 0; }
@@ -302,7 +309,7 @@ function openDrinks() {
       if (t > T2 || isNow) t = T2;
       if (t < D2.minT) { toast('The time can’t be before your last entry or the journey start.'); return; }
       const s = ST.set;
-      ST.events.push({ id: rid(), t, n, x: s.x, y: s.y, acc: false, ep: s.accEp || 0, dev: LOC.dev });
+      ST.events.push({ id: rid(), t, n, x: s.x, y: s.y, acc: false, ep: s.accEp || 0, lt: T2, dev: LOC.dev });
       changed();
       const ef = derive(ST, now()).effects; const last = ST.events.find((e) => e.t === t && e.n === n);
       const r = last && ef[last.id];
@@ -403,7 +410,9 @@ function openSettings() {
   const bkWhere = Native.platform === 'win' ? 'Documents\\Random Sober Life' : 'Download/Random Sober Life';
   openModal('settings', `${head('Settings')}
     <div class="sec"><h3>Top section</h3>
-      <div class="seg" id="segTop"><button data-v="quotes">Quotes</button><button data-v="reflection">Daily reflection</button><button data-v="off">Off</button></div></div>
+      <div class="seg" id="segTop"><button data-v="quotes">Quotes</button><button data-v="reflection">Daily reflection</button><button data-v="personal">Personal text</button><button data-v="off">Off</button></div>
+      <div id="ptBox" class="hidden" style="margin-top:10px"><textarea id="sPtext" maxlength="300" rows="3" placeholder="Your own words: a reason, a promise, a name…" style="width:100%">${esc(s.ptext || '')}</textarea>
+        <div class="hint">Shown at the top of the app and on the quote widgets.</div></div></div>
 
     <div class="sec"><h3>Colours</h3><div class="themes" id="themes">${themeBtns}</div></div>
 ${Native.platform === 'android' ? `
@@ -460,7 +469,8 @@ ${Native.platform === 'android' ? `
       paint(val);
       el.querySelectorAll('button').forEach((b) => (b.onclick = () => { paint(b.dataset.v); cb(b.dataset.v); }));
     };
-    seg('#segTop', s.top, (v) => (s.top = v));
+    const ptUi = () => sh.querySelector('#ptBox').classList.toggle('hidden', s.top !== 'personal');
+    seg('#segTop', s.top, (v) => { s.top = v; ptUi(); }); ptUi();
     if (sh.querySelector('#segW')) seg('#segW', s.wstyle || 'app', (v) => (s.wstyle = v));
     const paintTh = () => sh.querySelectorAll('[data-th]').forEach((b) => b.classList.toggle('on', b.dataset.th === s.theme));
     sh.querySelectorAll('[data-th]').forEach((b) => (b.onclick = () => { s.theme = b.dataset.th; paintTh(); applyTheme(s.theme); }));
@@ -520,6 +530,7 @@ ${Native.platform === 'android' ? `
       s.daily = money(sh.querySelector('#sDaily').value);
       s.dpd = clamp(Math.round(parseIn(sh.querySelector('#sDpd').value) * 100) / 100, 0, 100);
       s.acc = false;                     // 1.7: accumulative drinks removed
+      s.ptext = sh.querySelector('#sPtext').value.slice(0, 300);
       sh.querySelectorAll('[data-wd]').forEach((inp) => (s.week[+inp.dataset.wd] = money(inp.value)));
       cust();
       const askN = s.notify && !ST.set.notify;

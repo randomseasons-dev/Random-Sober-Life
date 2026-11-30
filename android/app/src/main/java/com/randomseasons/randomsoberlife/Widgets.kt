@@ -173,6 +173,8 @@ object Widgets {
 
     // ---------- quote / reflection of the day (same pick as the app: day number mod list length) ----------
     private fun quoteOfDay(c: Context, top: String, j: JSONObject): Pair<String, String> {
+        // "Personal text": the user's own words instead of a quote
+        if (top == "personal") return j.optString("ptext", "").trim().ifBlank { "Write your own words in the app: Settings → Top section." } to ""
         val k = Calendar.getInstance()
         k.set(Calendar.HOUR_OF_DAY, 0); k.set(Calendar.MINUTE, 0); k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0)
         val day = floor(k.timeInMillis / DAY + 0.5).toLong()
