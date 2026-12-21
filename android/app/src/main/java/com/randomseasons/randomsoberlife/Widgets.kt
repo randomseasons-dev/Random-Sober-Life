@@ -25,6 +25,7 @@ import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
@@ -91,7 +92,7 @@ object Widgets {
 
     // ---------- colours ----------
     private class Pal(val bg: Int, val bgAlpha: Int, val text: Int, val muted: Int, val money: Int, val quote: Int,
-                      val stat: Int, val fab: Int, val plus: Int, val line: Int)
+                      val stat: Int, val fab: Int, val plus: Int, val line: Int, val sky: Int = 0, val dot: Int = line)
 
     private fun pal(c: Context, j: JSONObject?): Pal {
         val col = j?.optJSONObject("col")
@@ -111,7 +112,7 @@ object Widgets {
                 sc(android.R.color.system_accent1_600), Color.WHITE, sc(android.R.color.system_neutral2_200))
         }
         return Pal(pc("bg", "#233029"), 255, pc("text", "#ece6d8"), pc("muted", "#a3ad9c"), pc("money", "#9fd3a8"), pc("quote", "#e6c18f"),
-            pc("stat", "#d9a679"), fab, Color.WHITE, pc("line", "#3d4840"))
+            pc("stat", "#d9a679"), fab, Color.WHITE, pc("line", "#3d4840"), pc("sky", "#16263c"), pc("dot", "#e6c18f"))
     }
 
     // ---------- journey numbers (same maths as ui/core.js derive) ----------
@@ -343,6 +344,11 @@ object Widgets {
         val pl = pal(c, j)
         rv.setInt(R.id.bg, "setColorFilter", pl.bg)
         rv.setInt(R.id.bg, "setImageAlpha", pl.bgAlpha)
+        // starry night: a sky gradient over the background, still stars and a dotted edge (static drawables, tinted once)
+        rv.setViewVisibility(R.id.sky, if (pl.sky != 0) View.VISIBLE else View.GONE)
+        if (pl.sky != 0) rv.setInt(R.id.sky, "setColorFilter", pl.sky)
+        rv.setInt(R.id.stars, "setColorFilter", pl.dot)
+        rv.setInt(R.id.edge, "setColorFilter", pl.dot)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val open = PendingIntent.getActivity(c, 10, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags)
         rv.setOnClickPendingIntent(R.id.root, open)
@@ -418,7 +424,7 @@ object Widgets {
             }
             Kind.F -> {
                 quote()
-                rv.setInt(R.id.sep, "setColorFilter", pl.line)
+                rv.setInt(R.id.sep, "setColorFilter", pl.dot)
                 tx(R.id.time, timeLine, pl.text)
                 tx(R.id.line, moneyLine, pl.text)
             }

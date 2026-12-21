@@ -62,7 +62,7 @@ const Native = {
   notifyAllowed() { return AND && AND.notifyAllowed ? AND.notifyAllowed() : true; },
   askNotify() { if (AND) AND.askNotify(); },
   openNotifySettings() { if (AND) AND.openNotifySettings(); },
-  setBars(bg, light) { if (AND && AND.setBars) AND.setBars(bg, !!light); },
+  setBars(top, bottom, light) { if (AND && AND.setBars) AND.setBars(top, bottom, !!light); },
   widget(data) { if (AND && AND.widget) AND.widget(JSON.stringify(data)); },
   close() { if (AND && AND.close) AND.close(); },
 };
@@ -95,7 +95,7 @@ function pushWidget(now_) {
     document.body.appendChild(probe);
     const cs = getComputedStyle(probe), v = (n) => cs.getPropertyValue('--' + n).trim();
     const th = THEMES.find((x) => x[0] === s.theme) || THEMES[0];
-    const col = { bg: v('card'), text: v('text'), muted: v('muted'), money: v('money'), quote: v('quote'), stat: v('stat'), fab: v('fab'), line: v('line'), light: !!th[3] };
+    const col = { bg: v('sky2'), sky: v('sky1'), dot: v('dotw'), text: v('text'), muted: v('muted'), money: v('money'), quote: v('quote'), stat: v('stat'), fab: v('fab'), line: v('line'), light: !!th[3] };
     probe.remove();
     Native.widget({
       start: sn.start, erased: sn.erased, streakStart: sn.streakStart, sLong: sn.sLong, sr: sn.sr, jr: sn.jr, maxTotal: sn.maxTotal,
@@ -178,7 +178,7 @@ function render() {
   $('stLong').textContent = fmtDur(D.longest);
   $('stAvg').textContent = fmtDur(D.average);
   $('stSR').textContent = D.s.sr;
-  $('stJR').textContent = D.s.jr;
+  $('stJR').textContent = D.s.jr;  $('hardTag').textContent = ST.set.hard ? '· Hardcore' : '';
   const set = ST.set;
   $('stDn').textContent = (D.s.dn || 0).toLocaleString(); $('stDnL').textContent = cap(plural(drinkInfo(set).unit)) + ' logged';
   renderTop();
@@ -280,7 +280,7 @@ function openDrinks() {
     const ef = D.effects[e.id] || {};
     const what = ef.all ? 'reset the journey' : ef.trig ? (ef.zero ? 'relapse, back to 0' : ef.erased ? `relapse, erased ${fmtDur(ef.erased)}` : 'relapse') : 'no erase';
     return `<div class="hrow"><div class="ht">${esc(fmtWhen(e.t))}<div class="he">${units(e.n, u)} · ${what}</div></div>
-      <button class="del" data-del="${e.id}" title="Delete and undo">&times;</button></div>`;
+      ${ST.set.hard ? '' : `<button class="del" data-del="${e.id}" title="Delete and undo">&times;</button>`}</div>`;
   }).join('') || `<div class="hint">No ${plural(u)} logged.</div>`;
   openModal('drinks', `${head('Log ' + plural(u))}
     <div class="sec">
@@ -294,13 +294,14 @@ function openDrinks() {
       <div class="row" style="margin-top:12px"><button class="btn red wide" id="dGo">Log ${esc(plural(u))}</button></div>
     </div>
     <div class="sec"><h3>Last 5 entries</h3><div class="hist">${rows}</div>
-      <div class="hint">Deleting an entry fully undoes what it did.</div></div>`, (sh) => {
+      <div class="hint">${ST.set.hard ? 'Hardcore mode: entries are final.' : 'Deleting an entry fully undoes what it did.'}</div></div>`, (sh) => {
     sh.querySelector('#spN').appendChild(spinner(range(1, 99), 0, (v) => (n = v)));
     const dD = sh.querySelector('#dD'), dH = sh.querySelector('#dH'), dM = sh.querySelector('#dM');
     const setNow = () => { const d = new Date(); dD.value = String(dayStart(d.getTime())); dH.value = String(d.getHours()); dM.value = String(d.getMinutes()); };
     setNow();
     sh.querySelector('#dNow').onclick = setNow;
     sh.querySelector('#dGo').onclick = () => {
+      if (ST.set.hard && !confirm(`Hardcore mode: log ${units(n, u)}? This can’t be undone.`)) return;
       const d0 = new Date(+dD.value);
       let t = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate(), +dH.value, +dM.value, 0).getTime();
       if (!isFinite(t)) t = now();
@@ -317,6 +318,7 @@ function openDrinks() {
       toast(r && r.trig ? (r.all ? 'Journey reset. A new start begins now.' : (r.zero ? 'Logged. Back to day one — keep going.' : 'Logged. Relapse counted — keep going.')) : `Logged ${units(n, u)}.`);
     };
     sh.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
+      if (ST.set.hard) { openDrinks(); return; }
       if (!confirm('Delete this entry and undo its effect?')) return;
       ST.events = ST.events.filter((e) => e.id !== b.dataset.del);
       ST.dead.push(b.dataset.del);
@@ -392,10 +394,18 @@ function wireNums(root) {
 function applyTheme(name) {
   const t = THEMES.find((x) => x[0] === name) || THEMES[0];
   document.documentElement.dataset.theme = t[0];
-  Native.setBars(t[2], t[3]);
+  const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
+  Native.setBars(v('--sky1') || t[2], v('--sky3') || t[2], t[3]);
 }
 
 // ---------- settings (edited as a draft; "SAVE and Close" applies it, × / Back discards) ----------
+// hardcore mode: the locked numbers, shown instead of their inputs
+function lockedCard() {
+  const s = ST.set, di = drinkInfo(s);
+  return `    <div class="sec"><h3>Locked by hardcore mode</h3>
+      <div class="hint" style="font-size:14px">1 ${esc(di.unit)} = ${esc(di.name)}<br>${esc(ruleText(s))}</div></div>
+`;
+}
 function openSettings() {
   const s = clone(ST.set);
   let autoWanted = null;
@@ -405,7 +415,8 @@ function openSettings() {
   const wk = [1, 2, 3, 4, 5, 6, 0].map((d) => `<div class="wrow"><span>${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d]}</span>${moneyField(`data-wd="${d}"`, s.week[d] || 0)}</div>`).join('');
   const nt = String(s.nh).padStart(2, '0') + ':' + String(s.nm).padStart(2, '0');
   const D = derive(ST, now());
-  const canEditStart = !ST.events.length && !ST.snap.folded;
+  const hard = !!ST.set.hard, canEditStart = !hard && !ST.events.length && !ST.snap.folded;
+  const lk = hard ? ' hidden' : '';
   const themeBtns = THEMES.map((t) => `<button data-th="${t[0]}"><i style="background:linear-gradient(90deg,${t[4]} 0 34%,${t[5]} 34% 67%,${t[6]} 67%)"></i>${t[1]}</button>`).join('');
   const bkWhere = Native.platform === 'win' ? 'Documents\\Random Sober Life' : 'Download/Random Sober Life';
   openModal('settings', `${head('Settings')}
@@ -420,7 +431,7 @@ ${Native.platform === 'android' ? `
       <div class="seg" id="segW"><button data-v="app">Follow app</button><button data-v="wall">Wallpaper colours</button><button data-v="clear">See-through</button></div>
       <div class="hint">Add one: long-press the home screen → Widgets → Random Sober Life. Wallpaper colours need Android 12 or newer.</div></div>
 ` : ''}
-    <div class="sec"><h3>Money</h3>
+${hard ? lockedCard() : ''}    <div class="sec${lk}"><h3>Money</h3>
       <div class="row"><label>Currency</label><select id="sCur" class="grow">${curOpts}</select></div>
       <div class="row"><label>Money spent per day before quitting</label></div>
       <div class="seg" id="segMode"><button data-v="avg">Average per day</button><button data-v="week">Each day of the week</button></div>
@@ -430,7 +441,7 @@ ${Native.platform === 'android' ? `
       <div class="hint">Money saved grows every second with your sober time; erased days take their money with them.
         The average per day also counts the drinks you have skipped (0 = don't show it).</div></div>
 
-    <div class="sec"><h3>What is one drink</h3>
+    <div class="sec${lk}"><h3>What is one drink</h3>
       <select id="sDrink" style="width:100%">${drOpts}</select>
       <div id="cust" class="row"><input id="cName" class="grow" placeholder="Name" value="${esc(s.custom.name)}">
         ${numField('id="cMl" style="width:90px"', s.custom.ml)}<label>ml</label>
@@ -438,7 +449,7 @@ ${Native.platform === 'android' ? `
       <div id="custU" class="row"><label>Counted as</label><select id="cUnit" class="grow">${UNITS.map((x) => `<option value="${x}" ${(s.custom.unit || 'drink') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       <div class="hint" id="drDesc"></div></div>
 
-    <div class="sec"><h3>Drink rule</h3>
+    <div class="sec${lk}"><h3>Drink rule</h3>
       <div class="rule"><span id="spX"></span><span id="ruleU">drinks will erase</span><span id="spY"></span><span>days in stats.</span></div>
       <div class="hint" id="ruleHint"></div></div>
 
@@ -452,14 +463,17 @@ ${Native.platform === 'android' ? `
     <div class="sec"><h3>Backup</h3>
       <div class="hint">Your journey is also backed up automatically after every change to <b>${esc(bkWhere)}</b>.
         A backup holds the whole journey, every setting and the sync key.</div>
-      <div class="row"><button class="btn small" id="bkSave">Backup now…</button><button class="btn small ghost" id="bkLoad">Restore from file…</button></div></div>
+      <div class="row"><button class="btn small" id="bkSave">Backup now…</button><button class="btn small ghost${lk}" id="bkLoad">Restore from file…</button></div></div>
 
     <div class="sec"><h3>Sync</h3><div id="syncBox"></div></div>
 
     <div class="sec"><h3>Journey</h3>
       <div class="row"><label>Started</label><input type="datetime-local" id="sStart" value="${toLocalInput(ST.snap.start)}" ${canEditStart ? '' : 'disabled'} class="grow"></div>
       <div class="hint">${canEditStart ? 'You can change the start until you log your first drink.' : 'Journey start: ' + esc(fmtWhen(D.s.start))}</div>
-      <div class="row"><button class="btn ghost small" id="sWipe">Start over (erase everything)</button></div></div>
+      <div class="row"><button class="btn ghost small" id="sWipe">Start over (erase everything)</button>
+        <button class="btn small hard-btn${hard ? ' on' : ''}" id="sHard" ${hard ? 'disabled' : ''}>${hard ? 'Hardcore mode is on' : 'Hardcore mode'}</button></div>
+      <div class="hint">${hard ? 'Your numbers and the drink rule are locked, and logged drinks stay logged. Only Start over ends hardcore mode.'
+    : 'Hardcore mode locks your money, drink and rule settings. Logged drinks can no longer be deleted. Only Start over ends it.'}</div></div>
     <div class="hint" style="text-align:center">Random Sober Life ${esc(VIEW.version)} · ${QUOTES.length} quotes · ${REFLECTIONS.length} reflections</div>
     <div class="done-bar"><button class="btn wide" id="sDone">SAVE and Close</button></div>`, (sh) => {
     wireNums(sh);
@@ -519,20 +533,23 @@ ${Native.platform === 'android' ? `
     const st = sh.querySelector('#sStart');
     st.onchange = () => {
       const t = fromLocalInput(st.value);
+      if (ST.set.hard) return;
       if (!isFinite(t) || t > now()) { toast('Pick a time in the past.'); return; }
       ST.snap.start = ST.snap.streakStart = ST.snap.lastT = t; ST.snap.gen = now(); changed();
     };
     sh.querySelector('#sWipe').onclick = () => {
       if (!confirm('Erase the whole journey, all stats and medals, and start again now? This also replaces the journey on synced devices.')) return;
-      ST = newState(now(), ST.set); changed(); closeModal(); toast('A fresh start. Day one begins now.');
+      ST = newState(now(), Object.assign({}, ST.set, { hard: false })); changed(); closeModal(); toast('A fresh start. Day one begins now.');
     };
-    sh.querySelector('#sDone').onclick = () => {
+    const save = (goHard) => {
       s.daily = money(sh.querySelector('#sDaily').value);
       s.dpd = clamp(Math.round(parseIn(sh.querySelector('#sDpd').value) * 100) / 100, 0, 100);
       s.acc = false;                     // 1.7: accumulative drinks removed
       s.ptext = sh.querySelector('#sPtext').value.slice(0, 300);
       sh.querySelectorAll('[data-wd]').forEach((inp) => (s.week[+inp.dataset.wd] = money(inp.value)));
       cust();
+      if (ST.set.hard) keepLocked(ST.set, s);      // also when another device locked it while this page was open
+      else if (goHard) s.hard = true;
       const askN = s.notify && !ST.set.notify;
       ST.set = s;
       if (autoWanted !== null) Native.setAutostart(autoWanted);
@@ -540,7 +557,13 @@ ${Native.platform === 'android' ? `
       changed(true);
       closeModal();
       if (askN) Native.askNotify();
-      toast('Settings saved.');
+      toast(goHard ? 'Hardcore mode is on. No way back but through.' : 'Settings saved.', goHard ? 4000 : 0);
+    };
+    sh.querySelector('#sDone').onclick = () => save(false);
+    sh.querySelector('#sHard').onclick = () => {
+      if (ST.set.hard) return;
+      if (!confirm('Turn on hardcore mode?\n\n• The settings on this page are saved, then money, drink size and the drink rule are locked.\n• You can still log drinks, but never delete or undo them.\n• It also applies to your synced devices.\n\nThe only way out is Start over, which erases your whole journey.')) return;
+      save(true);
     };
     renderSync(sh.querySelector('#syncBox'));
   });
@@ -550,6 +573,7 @@ $('btnSettings').onclick = openSettings;
 function backupName() { const d = new Date(); return `Random Sober Life backup ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`; }
 function restoreFrom(text, ask) {
   let b;
+  if (ask && ST && ST.set.hard) { toast('Hardcore mode is on: a backup can’t replace this journey.', 3500); return false; }
   try { b = readBackup(text); } catch (e) { toast(e.message || 'That file could not be read.', 4000); return false; }
   if (ask && ST && !confirm(`Replace the journey on this device with the backup from ${b.saved ? new Date(b.saved).toLocaleString() : 'that file'}?`)) return false;
   ST = b.st; ST.edit = now();
@@ -585,6 +609,7 @@ function renderSync(box) {
       <div class="row"><input id="syKey" class="grow" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="btn small ghost" id="syJoin">Join</button></div>`;
     box.querySelector('#syNew').onclick = async () => { LOC.key = newSyncKey(); LOC.joining = false; LOC.last = ''; LOC.pub = ''; LOC.devs = {}; LOC.auto = true; persist(); await syncOnce(true); renderSync(box); };
     box.querySelector('#syJoin').onclick = async () => {
+      if (ST.set.hard) { toast('Hardcore mode: create the key here and join from the other device.', 4000); return; }
       const k = normKey(box.querySelector('#syKey').value);
       if (k.length !== 16) { toast('A sync key has 16 letters and numbers.'); return; }
       LOC.key = k.match(/.{4}/g).join('-'); LOC.joining = true; LOC.last = ''; LOC.pub = ''; LOC.devs = {}; LOC.auto = true; persist();
@@ -664,13 +689,17 @@ async function takeRemote(nw) {
     // joining with a journey of our own: ask which one both devices keep
     const keepRemote = await chooseJourney(rs);
     LOC.joining = false;
+    if (keepRemote === null) { LOC.key = ''; LOC.last = ''; LOC.devs = {}; persist(); return null; }
     if (!keepRemote) { ST.edit = now(); persist(); await publish(true); return null; }
     ST = normalize(rs); persist(); applyTheme(ST.set.theme); render(); pushNotify();
     return nw.name;
   }
   LOC.joining = false;
+  if (ST.set.hard && ST.snap.gen > rs.snap.gen) { if (rs.edit > (ST.edit || 0)) ST.edit = now(); return null; }   // an older journey can't replace a locked one
   if ((rs.edit || 0) <= (ST.edit || 0) && ST.snap.gen) return null;   // ours is newer (or the same)
+  const fixed = guardHard(ST, rs);
   ST = normalize(rs);
+  if (fixed) { ST.edit = now(); schedulePublish(); }
   persist(); applyTheme(ST.set.theme); render(); pushNotify();
   return nw.name;
 }
@@ -680,9 +709,9 @@ function chooseJourney(rs) {
     openModal('choose', `${head('Two journeys found', false)}
       <div class="sec"><div class="hint">This device and the other device each have their own journey. Which one should both devices keep?</div>
       <div class="row"><button class="btn wide" id="chR">Other device: ${esc(fmtDur(dr.total))} sober</button></div>
-      <div class="row"><button class="btn ghost wide" id="chL">This device: ${esc(fmtDur(dl.total))} sober</button></div></div>`, (sh) => {
+      <div class="row"><button class="btn ghost wide" id="chL">${rs.set.hard ? 'Don’t join (the other journey is in hardcore mode)' : `This device: ${esc(fmtDur(dl.total))} sober`}</button></div></div>`, (sh) => {
       sh.querySelector('#chR').onclick = () => { closeModal(); done(true); };
-      sh.querySelector('#chL').onclick = () => { closeModal(); done(false); };
+      sh.querySelector('#chL').onclick = () => { closeModal(); done(rs.set.hard ? null : false); };
     });
   });
 }

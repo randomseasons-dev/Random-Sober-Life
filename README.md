@@ -5,8 +5,7 @@ Everything stays on your devices — no account, no tracking. The two apps can s
 
 ## Main screen
 
-- **Top:** a gentle quote of the day (2,400+ real quotes — over half in a quiet, reflective tone about fear, choices, trust and letting go — in a fixed
-  shuffled order), or a **daily recovery reflection** (100 short, kind notes for the day), or off.
+- **Top:** a quote of the day (492 real, hand-picked quotes about small daily steps, hope and one day at a time), a **daily recovery reflection** (100 short, kind notes for the day), your own text, or off.
   The arrows browse; the next day jumps back to that day's quote or reflection.
 - **Middle:** total sober time as **Years · Months · Days · Hours**, a medal for the latest milestone, and the money saved,
   growing every second.
@@ -28,15 +27,17 @@ Widgets refresh once a minute while the screen is on.
 
 ## Settings
 
-- Top section: quotes / daily reflection / off.
-- Colours: 10 cozy packs, each with its own colours for the quote, money, stats and + button (Forest cabin, Ocean dusk,
+- Top section: quotes / daily reflection / personal text / off.
+- **Hardcore mode:** locks the money, drink and rule settings, and logged drinks can no longer be deleted. Synced to your other
+  devices. Only "Start over" ends it.
+- Colours: 10 starry skies, each with its own colours for the quote, money, stats and + button (Forest cabin, Ocean dusk,
   Sunset ember, Midnight lavender, Daylight meadow, Autumn tea, Sakura night, Rainy cafe, Northern lights, Lavender field).
 - Currency (30 currencies, USD first) and money spent per day before quitting — one average amount, or one amount for each
   day of the week.
 - What counts as one drink: 7 common measures (beer 330 ml, large beer 500 ml, pint, wine, spirit shot, cocktail,
   standard drink) or your own (name, ml, alcohol %).
 - Drink rule: **"X drinks will erase Y days in stats"** — X = Any or 1–30, Y = All (journey reset), One streak, or 1–30 days.
-  With **Drinks are accumulative** ticked the drinks add up across entries and the leftover carries over; unticking clears the count.
+  Each entry counts as a whole: reaching the limit is one relapse.
 - Daily summary notification (default on, 8:00).
 - Sync key (create on one device, join on the other).
 - Backup: automatic backup file after every change (Documents\Random Sober Life on Windows, Download/Random Sober Life on Android), plus Backup now / Restore from file. Settings apply with "SAVE and Close".
@@ -52,4 +53,4 @@ A medal you drop below stays, in black and white, until you earn it back.
 - Windows: Tauri 2 (`src-tauri/`), tray app with start-with-Windows. `npx tauri build`.
 - Android: native Kotlin WebView shell (`android/`), serves `ui/` from the APK assets. `./gradlew assembleRelease`.
 
-Quotes come from public quote collections (JamesFT/Database-Quotes-JSON, dwyl/quotes, quotable, dummyjson).
+Quotes come from public quote collections (jstet/quotes-500k and Abirate/english_quotes).

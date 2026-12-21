@@ -217,12 +217,12 @@ open class MainActivity : Activity() {
             }
         }
         @Suppress("DEPRECATION")
-        @JavascriptInterface fun setBars(bg: String, light: Boolean) {
+        @JavascriptInterface fun setBars(top: String, bottom: String, light: Boolean) {
             if (quick) return
             runOnUiThread {
                 try {
-                    val c = Color.parseColor(bg)
-                    window.statusBarColor = c; window.navigationBarColor = c; web.setBackgroundColor(c)
+                    val c = Color.parseColor(top)
+                    window.statusBarColor = c; window.navigationBarColor = Color.parseColor(bottom); web.setBackgroundColor(c)
                     var f = window.decorView.systemUiVisibility
                     f = if (light) f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else f and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
                     if (Build.VERSION.SDK_INT >= 26) f = if (light) f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else f and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()

@@ -106,7 +106,7 @@ function defaultSettings() {
   return {
     ts: 0, top: 'quotes', cur: 'USD', theme: 'forest', mode: 'avg', daily: 0, week: [0, 0, 0, 0, 0, 0, 0], // week = Sun..Sat (Date.getDay order)
     drink: 'beer330', custom: { name: 'My drink', ml: 250, abv: 5, unit: 'drink' }, dpd: 0,
-    x: 0, y: 'streak', acc: false, accEp: 0, notify: true, nh: 8, nm: 0, wstyle: 'app', ptext: '',
+    x: 0, y: 'streak', acc: false, accEp: 0, notify: true, nh: 8, nm: 0, wstyle: 'app', ptext: '', hard: false,
   };
 }
 function newSnap(start) {
@@ -114,6 +114,29 @@ function newSnap(start) {
     sr: 0, jr: 0, accum: 0, accEp: 0, maxTotal: 0, folded: 0, fids: [], dn: 0 };
 }
 function newState(start, set) { return { snap: newSnap(start), events: [], dead: [], set: set || defaultSettings() }; }
+
+// ---------- hardcore mode: the numbers and the rule are locked, entries can only be added; only Start over ends it ----------
+const HARD_KEYS = ['hard', 'cur', 'mode', 'daily', 'week', 'dpd', 'drink', 'custom', 'x', 'y', 'acc', 'accEp'];
+// put the locked values of `from` into `to`; true when something had to be put back
+function keepLocked(from, to) {
+  let ch = false;
+  for (const k of HARD_KEYS) if (JSON.stringify(from[k]) !== JSON.stringify(to[k])) { to[k] = JSON.parse(JSON.stringify(from[k])); ch = true; }
+  return ch;
+}
+// a synced copy `rs` of the same journey may not unlock hardcore mode or drop entries; true when rs was corrected
+function guardHard(mine, rs) {
+  if (!mine.set.hard || mine.snap.gen !== rs.snap.gen) return false;
+  let ch = keepLocked(mine.set, rs.set);
+  const has = new Set([...rs.events.map((e) => e.id), ...(rs.snap.fids || [])]);
+  if (rs.snap.folded <= mine.snap.folded || rs.snap.folded - mine.snap.folded < MAX_FIDS) {
+    const back = mine.events.filter((e) => !has.has(e.id));
+    if (back.length) {
+      const ids = new Set(back.map((e) => e.id));
+      rs.dead = rs.dead.filter((id) => !ids.has(id)); rs.events.push(...back); ch = true;
+    }
+  }
+  return ch;
+}
 
 // ---------- the journey maths ----------
 // apply one drink entry to a snapshot (mutates s); returns what it did
